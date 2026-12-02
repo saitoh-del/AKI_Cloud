@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { streamSalesReply, type ChatTurn } from "@/lib/ai";
+import { runSalesTurn, type ChatTurn } from "@/lib/ai";
+import type { QuoteResult } from "@/lib/pricing/types";
 import { isModeId } from "@/lib/modes";
 import { getAllChunks } from "@/lib/knowledge/store";
 import { searchChunks } from "@/lib/knowledge/search";
@@ -10,6 +11,7 @@ export const maxDuration = 300;
 export type ChatEvent =
   | { type: "sources"; sources: { docName: string; excerpt: string }[] }
   | { type: "text"; text: string }
+  | { type: "quote"; quote: Extract<QuoteResult, { ok: true }> }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -77,18 +79,22 @@ export async function POST(request: Request) {
       });
 
       try {
-        const claude = streamSalesReply({ mode, history, hits });
-        request.signal.addEventListener("abort", () => claude.abort());
-        for await (const event of claude) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            send({ type: "text", text: event.delta.text });
-          }
-        }
-        const final = await claude.finalMessage();
-        if (final.stop_reason === "refusal") {
+        const end = await runSalesTurn({
+          mode,
+          history,
+          hits,
+          signal: request.signal,
+          onText: (text) => send({ type: "text", text }),
+          onQuote: (quote) => {
+            if (quote.ok) send({ type: "quote", quote });
+          },
+        });
+        if (end === "refusal") {
           send({ type: "error", message: "この内容には AI が回答できませんでした。表現を変えてお試しください。" });
-        } else if (final.stop_reason === "max_tokens") {
+        } else if (end === "max_tokens") {
           send({ type: "error", message: "回答が長くなりすぎたため途中で終了しました。" });
+        } else if (end === "too_many_tools") {
+          send({ type: "error", message: "計算の手順が多すぎたため途中で終了しました。条件を絞ってもう一度お試しください。" });
         }
       } catch (err) {
         if (!request.signal.aborted) {

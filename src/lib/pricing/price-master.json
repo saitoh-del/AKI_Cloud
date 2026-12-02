@@ -1,0 +1,100 @@
+{
+  "version": "仮データ 2026-12",
+  "currency": "JPY",
+  "taxRate": 0.1,
+  "isPlaceholder": true,
+  "plans": [
+    {
+      "id": "clinic-light",
+      "name": "クリニック ライト",
+      "description": "小規模クリニック向けの基本プラン",
+      "initialFee": 100000,
+      "monthlyBase": 20000,
+      "unitName": "ユーザー",
+      "unitMonthlyPrice": 5000,
+      "includedUnits": 2,
+      "minUnits": 1
+    },
+    {
+      "id": "clinic-standard",
+      "name": "クリニック スタンダード",
+      "description": "複数のスタッフで利用するクリニック向けのプラン",
+      "initialFee": 200000,
+      "monthlyBase": 50000,
+      "unitName": "ユーザー",
+      "unitMonthlyPrice": 5000,
+      "includedUnits": 5,
+      "minUnits": 1
+    },
+    {
+      "id": "hospital",
+      "name": "病院向け",
+      "description": "病床数に応じて利用する病院向けのプラン",
+      "initialFee": 1000000,
+      "monthlyBase": 200000,
+      "unitName": "病床",
+      "unitMonthlyPrice": 10000,
+      "includedUnits": 20,
+      "minUnits": 20
+    }
+  ],
+  "options": [
+    {
+      "id": "online-eligibility",
+      "name": "オンライン資格確認連携",
+      "description": "オンライン資格確認システムとの連携",
+      "initialFee": 50000,
+      "monthlyPrice": 5000,
+      "perUnit": false
+    },
+    {
+      "id": "appointment-integration",
+      "name": "予約システム連携",
+      "description": "予約システムとの連携",
+      "initialFee": 50000,
+      "monthlyPrice": 10000,
+      "perUnit": false
+    },
+    {
+      "id": "claim-review",
+      "name": "レセプト点検",
+      "description": "レセプトの点検を支援",
+      "initialFee": 0,
+      "monthlyPrice": 10000,
+      "perUnit": false
+    },
+    {
+      "id": "data-migration",
+      "name": "データ移行",
+      "description": "導入時に既存データを移行",
+      "initialFee": 200000,
+      "monthlyPrice": 0,
+      "perUnit": false
+    },
+    {
+      "id": "extra-support",
+      "name": "追加サポート",
+      "description": "ユーザーごとの追加サポート",
+      "initialFee": 0,
+      "monthlyPrice": 5000,
+      "perUnit": true,
+      "availableForPlans": ["clinic-light", "clinic-standard"]
+    }
+  ],
+  "discounts": [
+    {
+      "id": "long-contract",
+      "name": "長期契約割引",
+      "kind": "monthlyPercent",
+      "percent": 5,
+      "condition": { "minContractMonths": 36 }
+    },
+    {
+      "id": "launch-campaign",
+      "name": "導入キャンペーン",
+      "kind": "initialPercent",
+      "percent": 10,
+      "condition": {}
+    }
+  ]
+}

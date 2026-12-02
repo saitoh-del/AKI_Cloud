@@ -5,11 +5,13 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MODES, type ModeId } from "@/lib/modes";
 import type { ChatEvent } from "./api/chat/route";
+import QuoteBox, { type OkQuote } from "./quote-box";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
   sources?: { docName: string; excerpt: string }[];
+  quotes?: OkQuote[];
   error?: string;
 }
 
@@ -80,6 +82,8 @@ export default function Chat() {
             updateLast((m) => ({ ...m, content: m.content + event.text }));
           } else if (event.type === "sources") {
             updateLast((m) => ({ ...m, sources: event.sources }));
+          } else if (event.type === "quote") {
+            updateLast((m) => ({ ...m, quotes: [...(m.quotes ?? []), event.quote] }));
           } else if (event.type === "error") {
             updateLast((m) => ({ ...m, error: event.message }));
           }
@@ -145,6 +149,7 @@ export default function Chat() {
                         <p className="animate-pulse text-neutral-400">考え中…</p>
                       ) : null}
                     </div>
+                    {m.quotes?.map((q, j) => <QuoteBox key={j} quote={q} />)}
                     {m.error && (
                       <p className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">
                         {m.error}
