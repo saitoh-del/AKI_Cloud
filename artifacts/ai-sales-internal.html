@@ -1,0 +1,266 @@
+<title>AI営業マン 社内版</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a sales desk tool colleagues use every day
+   IDEA a seasoned colleague's desk: ask on the left, the proof (sources, the computed quote) laid beside the answer
+   PICTURE the live answer with its source cards and the calculator's quote sheet
+   COLOUR white ground, navy ink #14213D, working blue #1D4ED8, amber only for warnings
+   TYPE Noto Sans JP 700 for headings + Noto Sans JP 400 text
+   LAYOUT laptop: mode bar across top, chat column left, evidence column right; phone: modes scroll, chat, evidence under each answer */
+:root{color-scheme:light dark;--bg:light-dark(#FFFFFF,#0E1420);--panel:light-dark(#F4F6FA,#151D2B);--ink:light-dark(#14213D,#E8ECF4);--soft:light-dark(#4A5568,#AEB8C9);--line:light-dark(#DCE1EA,#2A3446);--blue:light-dark(#1D4ED8,#8DB0FF);--bluebg:light-dark(#E8EFFE,#1A2744);--warn:light-dark(#8A4B00,#FFCE8A);--warnbg:light-dark(#FFF3DC,#3A2A10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid var(--line);padding-block:14px 10px}
+.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:24px;line-height:1.2;margin:0;font-weight:700}
+.tag{font-size:13px;color:var(--soft)}
+.modes{display:flex;gap:8px;overflow-x:auto;padding-block:10px 2px;scrollbar-width:none}
+.modes button{flex:none;font:inherit;font-size:14px;padding:7px 14px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0E1420)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) 340px}}
+.chat{display:flex;flex-direction:column;min-height:0}
+.log{flex:1;overflow-y:auto;padding-block:20px}
+.side{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:20px 18px;display:none}
+@media(min-width:960px){.side{display:block}}
+.side h2{font-size:15px;margin:0 0 8px}
+.side p,.side li{font-size:13px;color:var(--soft)}
+.side ul{padding-left:18px;margin:4px 0 16px}
+.empty h2{font-size:22px;margin:8px 0 4px}
+.empty p{color:var(--soft);margin:0 0 14px}
+.ex{display:flex;flex-direction:column;gap:8px;max-width:720px}
+.ex button{font:inherit;font-size:15px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);cursor:pointer}
+.msg{max-width:860px;margin:0 0 22px}
+.me{margin-left:auto;max-width:640px;background:var(--bluebg);border-radius:14px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai .body h3,.ai .body h4{margin:14px 0 4px;font-size:17px}
+.ai .body p{margin:6px 0}
+.ai .body ul{margin:6px 0;padding-left:22px}
+.ai .body mark{background:var(--warnbg);color:var(--warn);font-weight:700;padding:0 2px}
+.tw{overflow-x:auto;margin:8px 0}
+.tw table{border-collapse:collapse;font-size:14px}
+.tw td,.tw th{border:1px solid var(--line);padding:5px 9px;text-align:left}
+.tw th{background:var(--panel)}
+.status{font-size:13px;color:var(--soft);margin-top:6px}
+.err{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:14px}
+.src{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.src a,.src span{font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:14px;color:var(--blue);text-decoration:none;background:var(--bg)}
+.quote{margin-top:12px;border:1px solid var(--blue);border-radius:10px;padding:12px 14px;background:var(--bg)}
+.quote .h{font-size:13px;font-weight:700;color:var(--blue)}
+.quote .w{margin:8px 0;padding:6px 10px;border-radius:6px;background:var(--warnbg);color:var(--warn);font-size:13px;font-weight:700}
+.quote table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.quote td{padding:4px 2px;border-bottom:1px solid var(--line)}
+.quote td+td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.quote tr.t td{font-weight:700;border-bottom:0}
+.quote .disc td{color:var(--blue)}
+.quote .grand{text-align:right;font-weight:700;margin-top:6px}
+form{border-top:1px solid var(--line);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:flex-end}
+textarea{flex:1;font:inherit;font-size:16px;line-height:1.5;min-height:72px;max-height:220px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.btns{display:flex;flex-direction:column;gap:6px}
+.btns button{font:inherit;font-size:15px;font-weight:700;padding:10px 18px;border-radius:10px;border:0;background:var(--blue);color:light-dark(#fff,#0E1420);cursor:pointer;min-height:44px}
+.btns button.ghost{background:none;color:var(--soft);font-weight:400;font-size:13px;padding:4px;min-height:0}
+.btns button:disabled{opacity:.4;cursor:default}
+.hint{font-size:12px;color:var(--soft);padding-bottom:6px}
+.admin{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.admin input{width:100%;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.admin button{margin-top:6px;font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--blue);background:none;color:var(--blue);cursor:pointer}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--warnbg);color:var(--warn);font-weight:700}
+.pill.ok{background:var(--bluebg);color:var(--blue)}
+</style>
+
+<header class="pad">
+  <div class="top"><h1>AI営業マン 社内版</h1><span class="tag">社外秘 ・ 回答は必ず確認してから使ってください</span></div>
+  <nav class="modes" id="modes" aria-label="モード"></nav>
+</header>
+<main>
+  <section class="chat">
+    <div class="log pad" id="log"></div>
+    <form id="f" class="pad">
+      <textarea id="q" placeholder="質問や依頼を入力"></textarea>
+      <div class="btns"><button id="send" type="submit">送信</button><button id="stop" type="button" hidden>停止</button><button id="reset" class="ghost" type="button" hidden>新しい会話</button></div>
+    </form>
+  </section>
+  <aside class="side" id="side">
+    <h2>この画面について</h2>
+    <p>Google ドライブの社内資料を探して答えます。価格は価格表と計算プログラムで出し、AI が金額を考えることはありません。</p>
+    <h2>価格表</h2>
+    <p id="pm">読み込み中…</p>
+    <h2>資料の検索範囲</h2>
+    <p id="scope">読み込み中…</p>
+    <div class="admin" id="admin" hidden>
+      <h2>管理者の設定</h2>
+      <p>営業資料のフォルダ ID(ドライブのフォルダ URL の folders/ の後ろ)。空にするとドライブ全体を探します。</p>
+      <input id="folder" placeholder="例: 1AbC…">
+      <button id="saveFolder" type="button">保存</button>
+      <p id="adminMsg"></p>
+    </div>
+  </aside>
+</main>
+
+<script>
+{
+const MODES={
+  consult:{label:"なんでも相談",ex:["MediUS の強みを、初めてのクリニック向けに3つ教えて","他院からの乗り換えで、よくある不安と答え方は?"],rule:"営業担当からの相談や質問に答える。資料に根拠がある内容は資料に沿い、一般論で補う場合はそれと分かるように書く。"},
+  proposal:{label:"提案書・見積書",ex:["眼科クリニック(医師2名・スタッフ8名)向けに提案書のたたき台を作って","スタンダードプラン8ユーザー、36か月契約で見積もりを出して"],rule:"提案書または見積書のたたき台を作る。構成は「お客様の課題」「ご提案内容」「導入効果」「スケジュール」「費用」「次のステップ」。費用は必ず calculate_quote の結果を使い、条件が分からなければ【要確認】と書く。"},
+  email:{label:"営業メール",ex:["昨日デモをしたクリニックの院長へのお礼メール。次回の日程調整も","初めて連絡する眼科病院へのアポイント依頼メール"],rule:"件名と本文を出力する。日本のビジネス慣習に沿った丁寧で簡潔な文面。不明な固有名詞や日付は【〇〇】の差し込み箇所として残す。"},
+  roleplay:{label:"商談準備・練習",ex:["価格に厳しい事務長の役で練習相手になって","乗り換えを迷っている院長からの想定質問を10個"],rule:"想定問答や切り返しは具体例で答える。ロールプレイを頼まれたら指定のお客様役になりきって1回ずつ返し、「終了」「フィードバック」と言われたら役を降りて良かった点と改善点を伝える。"},
+  trouble:{label:"トラブル対応",ex:["導入日に画面が立ち上がらずお客様が怒っている。第一声と初動を","データ移行の遅れのお詫びメールを作って"],rule:"「状況の整理」「初動(優先順)」「お客様への第一声の例」を示し、必要ならお詫び文や再発防止策の案を出す。補償・返金など会社の判断が要る事項は断定せず「上長・担当部署に確認」と書く。"},
+  account:{label:"顧客・案件整理",ex:["(商談メモを貼り付けて)このメモを整理して次の一手を"],rule:"「顧客概要」「現状と課題」「決裁者・関係者」「温度感(高・中・低と理由)」「次の一手(期限付き)」「確認できていないこと」の形で整理する。"}
+};
+const BASE=`あなたは「AI営業マン」です。眼科向け電子カルテを販売する会社で、社内の営業担当を支える誠実なアシスタントです。この最初のメッセージは、このページが毎回送る決まりです。
+# 方針
+- 日本語で、営業担当がそのまま使える実務的な形で答える。結論を先に、見出しと箇条書きで。
+- 製品や導入の質問は、まず search_documents で社内資料を探し、必要なら read_document で中身を読んでから答える。資料を使った箇所には【出典: 資料名】を付ける。
+- 資料にない仕様・納期・契約条件・実績を作らない。分からないことは【要確認】と書き、誰に確認すべきか添える。
+- 社内の顧客一覧・開発資料・個人情報など社外に出せない情報は、お客様向けの文面に入れない。患者の個人情報が入力されたら扱わず注意を促す。
+- 診療上の効果、法令・ガイドラインへの適合、他社との優劣は断定せず「担当部署に確認」とする。
+# 価格(最重要)
+- 料金・見積もりは必ず get_price_list か calculate_quote を使い、結果の数字だけを使う。自分で計算しない。ツールにない値引きを提案しない。
+- 条件(プラン・数量・オプション・契約月数)が分からなければ推測せず確認する。結果に warnings があれば冒頭でそのまま伝える。
+# 書式
+- Markdown の見出し(##)、箇条書き(-)、表(|)、太字(**)だけを使う。`;
+const $=s=>document.querySelector(s), log=$("#log"), q=$("#q");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen=n=>Number(n).toLocaleString("ja-JP")+"円";
+const S={mode:"consult",turns:[],busy:false,ctl:null,sample:null,mcp:null,db:null,tools:false,master:null,folder:""};
+
+function inline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/【要確認】/g,"<mark>【要確認】</mark>")}
+function md(text){
+  const out=[];let list=null,table=null;
+  const flush=()=>{if(list){out.push("<ul>"+list.map(x=>"<li>"+inline(x)+"</li>").join("")+"</ul>");list=null}
+    if(table){out.push('<div class="tw"><table>'+table.map((r,i)=>"<tr>"+r.map(c=>i?"<td>"+inline(c)+"</td>":"<th>"+inline(c)+"</th>").join("")+"</tr>").join("")+"</table></div>");table=null}};
+  for(const raw of text.split("\n")){const l=raw.trim();
+    if(/^\|/.test(l)){if(list)flush();if(/^\|?[\s:|-]+\|?$/.test(l))continue;(table=table||[]).push(l.replace(/^\||\|$/g,"").split("|").map(c=>c.trim()));continue}
+    if(/^([-*・]|\d+[.)])\s+/.test(l)){if(table)flush();(list=list||[]).push(l.replace(/^([-*・]|\d+[.)])\s+/,""));continue}
+    flush();
+    if(!l)continue;
+    const h=l.match(/^#{1,4}\s+(.*)/);out.push(h?"<h4>"+inline(h[1])+"</h4>":"<p>"+inline(l)+"</p>")}
+  flush();return out.join("")}
+
+/* 見積もり計算: リポジトリの src/lib/pricing/calculate.ts と同じ規則 */
+function calcQuote(m,i){
+  const units=i.units,months=i.contractMonths??12,opts=i.optionIds||[],errors=[],isInt=(v,min)=>Number.isSafeInteger(v)&&v>=min;
+  const plan=m.plans.find(p=>p.id===i.planId);
+  if(!plan)errors.push(`プラン「${i.planId}」が見つかりません。`);
+  if(!isInt(units,1))errors.push("数量は正の整数で指定してください。");
+  else if(plan){if(units<plan.minUnits)errors.push(`数量は${plan.minUnits}${plan.unitName}以上で指定してください。`);if(plan.maxUnits!=null&&units>plan.maxUnits)errors.push(`数量は${plan.maxUnits}${plan.unitName}以下で指定してください。`)}
+  if(!isInt(months,1))errors.push("契約月数は正の整数で指定してください。");
+  const lines=[],seen=new Set();
+  for(const id of opts){if(seen.has(id)){errors.push(`オプション「${id}」が重複しています。`);continue}seen.add(id);
+    const o=m.options.find(x=>x.id===id);
+    if(!o)errors.push(`オプション「${id}」が見つかりません。`);
+    else if(plan&&o.availableForPlans&&!o.availableForPlans.includes(i.planId))errors.push(`オプション「${o.name}」はプラン「${plan.name}」では利用できません。`);
+    else lines.push({label:o.name,initial:o.initialFee,monthly:o.monthlyPrice*(o.perUnit?units:1)})}
+  if(!plan||errors.length)return{ok:false,errors};
+  lines.unshift({label:plan.name,initial:plan.initialFee,monthly:plan.monthlyBase+Math.max(0,units-plan.includedUnits)*plan.unitMonthlyPrice});
+  const iSub=lines.reduce((s,l)=>s+l.initial,0),mSub=lines.reduce((s,l)=>s+l.monthly,0),pct={initialPercent:0,monthlyPercent:0},discounts=[];
+  for(const d of m.discounts){const c=d.condition||{};
+    if(units<(c.minUnits??0)||months<(c.minContractMonths??0)||(c.planIds&&!c.planIds.includes(i.planId)))continue;
+    const sub=d.kind==="initialPercent"?iSub:mSub,prev=pct[d.kind],next=Math.min(30,prev+d.percent);pct[d.kind]=next;
+    discounts.push({name:d.name,kind:d.kind,percent:next-prev,amount:Math.floor(sub*next/100)-Math.floor(sub*prev/100)})}
+  const iDis=Math.floor(iSub*pct.initialPercent/100),mDis=Math.floor(mSub*pct.monthlyPercent/100),iEx=iSub-iDis,mEx=mSub-mDis;
+  const tax={initial:Math.floor(iEx*m.taxRate),monthly:Math.floor(mEx*m.taxRate)},iIn=iEx+tax.initial,mIn=mEx+tax.monthly;
+  return{ok:true,masterVersion:m.version,isPlaceholder:m.isPlaceholder,plan:{id:plan.id,name:plan.name},units,unitName:plan.unitName,contractMonths:months,lines,discounts,
+    initialTotalExTax:iEx,monthlyTotalExTax:mEx,tax,initialTotalInclTax:iIn,monthlyTotalInclTax:mIn,contractTotalInclTax:iIn+mIn*months,
+    warnings:m.isPlaceholder?["この価格は仮のデータです。正式な価格表に差し替えるまで、お客様に提示しないでください。"]:[]}}
+
+function quoteEl(r){const d=document.createElement("div");d.className="quote";
+  const rows=r.lines.map(l=>`<tr><td>${esc(l.label)}</td><td>${yen(l.initial)}</td><td>${yen(l.monthly)}/月</td></tr>`).join("")
+    +r.discounts.map(x=>`<tr class="disc"><td>${esc(x.name)}(${x.percent}%引き)</td><td>${x.kind==="initialPercent"?"−"+yen(x.amount):""}</td><td>${x.kind==="monthlyPercent"?"−"+yen(x.amount):""}</td></tr>`).join("");
+  d.innerHTML=`<div class="h">見積もり計算の結果(価格表 ${esc(r.masterVersion)})</div>${r.warnings.map(w=>`<div class="w">⚠ ${esc(w)}</div>`).join("")}
+  <div>${esc(r.plan.name)} ・ ${r.units}${esc(r.unitName)} ・ 契約 ${r.contractMonths}か月</div>
+  <table><tr><td></td><td>初期費用</td><td>月額</td></tr>${rows}<tr><td>消費税</td><td>${yen(r.tax.initial)}</td><td>${yen(r.tax.monthly)}/月</td></tr>
+  <tr class="t"><td>合計(税込)</td><td>${yen(r.initialTotalInclTax)}</td><td>${yen(r.monthlyTotalInclTax)}/月</td></tr></table>
+  <div class="grand">契約期間の総額(税込) ${yen(r.contractTotalInclTax)}</div>`;return d}
+
+function mcpMsg(e){return{needs_reauth:"Google ドライブの接続が切れています。claude.ai の設定 → コネクタで再接続してください。",server_not_connected:"Google ドライブが未接続です。claude.ai の設定 → コネクタで追加してください。",not_in_manifest:"この画面に Google ドライブの利用が許可されていません。",blocked_by_policy:"組織の設定で Google ドライブが使えません。",selection_required:"Google ドライブの接続先を選んでください。"}[e&&e.code]||"Google ドライブの検索に失敗しました。"}
+
+function buildTools(ui){
+  const t=[{name:"get_price_list",description:"価格表(プラン・オプション・割引条件、税抜・円)を取得する。料金の種類や単位を説明する前、見積もり条件を聞く前に使う。",
+      execute:()=>{if(!S.master)throw new Error("価格表がまだ登録されていません。管理者に確認するよう伝えてください。");return S.master}},
+    {name:"calculate_quote",description:"価格表に基づいて見積もり(初期費用・月額・契約総額、税込)を計算する。金額を伝えるときは必ず使う。",
+      inputSchema:{type:"object",properties:{plan_id:{type:"string"},units:{type:"integer"},option_ids:{type:"array",items:{type:"string"}},contract_months:{type:"integer"}},required:["plan_id","units","option_ids","contract_months"]},
+      execute:(x)=>{if(!S.master)throw new Error("価格表がまだ登録されていません。");
+        const r=calcQuote(S.master,{planId:String(x.plan_id||""),units:Number(x.units),optionIds:Array.isArray(x.option_ids)?x.option_ids.map(String):[],contractMonths:Number(x.contract_months||12)});
+        if(r.ok)ui.quote(r);return r}}];
+  if(S.mcp)t.push(
+    {name:"search_documents",description:"Google ドライブの社内資料を全文検索し、上位5件の資料名・ID・抜粋を返す。キーワードは2〜3語の名詞にする。",
+      inputSchema:{type:"object",properties:{keywords:{type:"array",items:{type:"string"},description:"検索語(2〜3語)"}},required:["keywords"]},
+      execute:async(x,ctx)=>{const kw=(Array.isArray(x.keywords)?x.keywords:[String(x.keywords||"")]).map(k=>String(k).replace(/'/g,"\\'").trim()).filter(Boolean).slice(0,3);
+        if(!kw.length)throw new Error("検索語がありません");ui.status("社内資料を検索中: "+kw.join("、"));
+        let query=kw.map(k=>`fullText contains '${k}'`).join(" and ");if(S.folder)query=`'${S.folder.replace(/'/g,"")}' in ancestors and (${query})`;
+        try{const r=await S.mcp.callTool("Google Drive","search_files",{query,pageSize:5,snippetVerbosity:"BRIEF"},{signal:ctx.signal});
+          const files=((r.payload&&r.payload.files)||[]).filter(f=>!f.trashed).map(f=>({id:String(f.id),title:String(f.title||""),snippet:String(f.contentSnippet||"").slice(0,1200),url:/^https:\/\//.test(f.viewUrl||"")?f.viewUrl:""}));
+          return files.length?files:"該当する資料は見つかりませんでした。別の言葉で探すか、資料にない旨を伝える。"}
+        catch(e){throw new Error(mcpMsg(e))}}},
+    {name:"read_document",description:"search_documents で見つけた資料の本文を読む(先頭約1万字)。回答の根拠を確かめるときに使う。",
+      inputSchema:{type:"object",properties:{id:{type:"string"},title:{type:"string"}},required:["id"]},
+      execute:async(x,ctx)=>{ui.status("資料を読んでいます: "+String(x.title||""));
+        try{const r=await S.mcp.callTool("Google Drive","read_file_content",{fileId:String(x.id)},{signal:ctx.signal});
+          const p=r.payload,text=typeof p==="string"?p:JSON.stringify(p);ui.source(String(x.title||"資料"),String(x.id));return text.slice(0,10000)}
+        catch(e){throw new Error(mcpMsg(e))}}});
+  return t}
+
+function addMsg(role,text){const d=document.createElement("div");d.className="msg "+(role==="user"?"":"ai");
+  if(role==="user"){const b=document.createElement("div");b.className="me";b.textContent=text;d.append(b)}
+  else d.innerHTML='<div class="body"><p class="status">考え中…</p></div><div class="status st"></div><div class="src"></div><div class="qs"></div>';
+  log.append(d);d.scrollIntoView({block:"end"});return d}
+
+const ERR={not_granted:"この画面から Claude を使う許可がありません。",rate_limited:"利用が集中しています。少し待ってからもう一度送ってください。",session_expired:"claude.ai に再ログインしてください。",refused:"この内容には回答できませんでした。表現を変えてください。",sampling_disabled:"この組織では Claude が使えません。"};
+async function ask(text){
+  if(S.busy||!text.trim())return;
+  if(!S.sample)return;
+  addMsg("user",text);const box=addMsg("ai"),body=box.querySelector(".body"),st=box.querySelector(".st"),src=box.querySelector(".src"),qs=box.querySelector(".qs");
+  const seen=new Set(),ui={status:s=>{st.textContent=s},quote:r=>qs.append(quoteEl(r)),
+    source:(title,id)=>{if(seen.has(id))return;seen.add(id);const a=document.createElement("a");a.href="https://drive.google.com/open?id="+encodeURIComponent(id);a.target="_blank";a.rel="noopener";a.textContent=title;src.append(a)}};
+  S.turns.push({role:"user",content:text});S.turns=S.turns.slice(-12);
+  const rules={role:"user",content:BASE+"\n# 現在のモード: "+MODES[S.mode].label+"\n"+MODES[S.mode].rule+(S.master?"":"\n(価格表は未登録)")};
+  setBusy(true);S.ctl=new AbortController();
+  try{const opts={cache:false,signal:S.ctl.signal,onText:({text})=>{body.innerHTML=md(text)}};
+    if(S.tools)opts.tools=buildTools(ui);
+    const{text:ans,truncated}=await S.sample([rules,...S.turns],opts);
+    body.innerHTML=md(ans);S.turns.push({role:"assistant",content:ans});st.textContent=truncated?"回答が長すぎたため途中で切れました。":""}
+  catch(e){if(e&&e.text)body.innerHTML=md(e.text);else if(!e||e.code!=="cancelled")body.innerHTML="";st.textContent="";
+    if(e&&e.code!=="cancelled"){const m=document.createElement("div");m.className="err";m.textContent=ERR[e.code]||"エラーが起きました。もう一度送ってください。";box.append(m)}
+    S.turns.pop()}
+  finally{setBusy(false)}}
+
+function setBusy(b){S.busy=b;$("#send").hidden=b;$("#stop").hidden=!b;$("#reset").hidden=b||!S.turns.length;q.disabled=b}
+
+function renderModes(){$("#modes").innerHTML=Object.entries(MODES).map(([k,m])=>`<button type="button" data-k="${k}" aria-pressed="${k===S.mode}">${m.label}</button>`).join("")}
+function renderEmpty(){const m=MODES[S.mode];log.innerHTML=`<div class="empty"><h2>${m.label}</h2><p>例をクリックするとそのまま聞けます。</p><div class="ex">${m.ex.map(e=>`<button type="button">${esc(e)}</button>`).join("")}</div></div>`;q.placeholder=m.ex[0]}
+
+$("#modes").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||S.busy)return;S.mode=b.dataset.k;S.turns=[];renderModes();renderEmpty();setBusy(false)});
+log.addEventListener("click",e=>{const b=e.target.closest(".ex button");if(b){log.innerHTML="";ask(b.textContent)}});
+$("#f").addEventListener("submit",e=>{e.preventDefault();const t=q.value;if(!t.trim())return;if(!S.turns.length)log.innerHTML="";q.value="";ask(t)});
+q.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();$("#f").requestSubmit()}});
+$("#stop").addEventListener("click",()=>S.ctl&&S.ctl.abort());
+$("#reset").addEventListener("click",()=>{S.turns=[];renderEmpty();setBusy(false)});
+
+function renderSide(){
+  const m=S.master;$("#pm").innerHTML=!S.db?"共有データに接続できません。":!m?'<span class="pill">未登録</span> 管理者が登録するまで見積もりは出せません。':
+    `${esc(m.version)} ${m.isPlaceholder?'<span class="pill">仮データ・お客様に提示不可</span>':'<span class="pill ok">正式版</span>'}<br>プラン ${m.plans.length}件 ・ オプション ${m.options.length}件`;
+  $("#scope").textContent=!S.mcp?"Google ドライブに接続できないため、資料検索は使えません。":S.folder?"指定された営業資料フォルダの中だけを探します。":"ドライブ全体(あなたが開ける資料すべて)を探します。管理者が営業資料フォルダを指定すると、そこだけに絞れます。"}
+
+renderModes();renderEmpty();renderSide();
+(async()=>{
+  if(!window.claude)return;
+  const [sample,mcp,db,user]=await Promise.all(["sample","mcp","db","user"].map(n=>window.claude.use(n).catch(()=>null)));
+  S.sample=sample;S.mcp=mcp;S.db=db;
+  if(sample){const lim=await sample.limits().catch(()=>null);S.tools=!!(lim&&lim.tools)}
+  else{log.innerHTML='<div class="err">この画面から Claude に接続できません。claude.ai で開いてください。</div>'}
+  renderSide();
+  if(db){
+    db.doc("config/price-master").onSnapshot(s=>{const d=s.exists?s.data():null;S.master=d&&d.master&&Array.isArray(d.master.plans)?d.master:null;renderSide()},()=>renderSide());
+    db.doc("config/settings").onSnapshot(s=>{const d=s.exists?s.data():null;S.folder=d&&typeof d.driveFolderId==="string"?d.driveFolderId.replace(/[^A-Za-z0-9_-]/g,""):"";$("#folder").value=S.folder;renderSide()},()=>{});
+  }
+  if(user&&db&&await user.canEdit().catch(()=>false)){$("#admin").hidden=false;
+    $("#saveFolder").addEventListener("click",async()=>{const v=$("#folder").value.trim().replace(/^.*folders\//,"").replace(/[?#].*$/,"").replace(/[^A-Za-z0-9_-]/g,"");
+      try{await db.doc("config/settings").set({driveFolderId:v,updatedAt:new Date().toISOString()});$("#adminMsg").textContent="保存しました。"}catch(e){$("#adminMsg").textContent="保存できませんでした。"}})}
+})();
+}
+</script>
