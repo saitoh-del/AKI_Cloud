@@ -68,6 +68,11 @@ textarea{flex:1;font:inherit;font-size:16px;line-height:1.5;min-height:72px;max-
 .admin{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .admin input{width:100%;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .admin button{margin-top:6px;font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--blue);background:none;color:var(--blue);cursor:pointer}
+.inc{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+.inc .h{font-size:13px;font-weight:700;color:var(--soft)}
+.inc .tw table{font-size:13px;background:var(--bg)}
+.inc a{color:var(--blue)}
+.inc .note{font-size:12px;color:var(--warn);margin-top:4px}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--warnbg);color:var(--warn);font-weight:700}
 .pill.ok{background:var(--bluebg);color:var(--blue)}
 </style>
@@ -91,6 +96,8 @@ textarea{flex:1;font:inherit;font-size:16px;line-height:1.5;min-height:72px;max-
     <p id="pm">読み込み中…</p>
     <h2>資料の検索範囲</h2>
     <p id="scope">読み込み中…</p>
+    <h2>障害一覧との連携</h2>
+    <p id="incst">読み込み中…</p>
     <div class="admin" id="admin" hidden>
       <h2>管理者の設定</h2>
       <p>営業資料のフォルダ ID(ドライブのフォルダ URL の folders/ の後ろ)。空にするとドライブ全体を探します。</p>
@@ -108,8 +115,8 @@ const MODES={
   proposal:{label:"提案書・見積書",ex:["眼科クリニック(医師2名・スタッフ8名)向けに提案書のたたき台を作って","スタンダードプラン8ユーザー、36か月契約で見積もりを出して"],rule:"提案書または見積書のたたき台を作る。構成は「お客様の課題」「ご提案内容」「導入効果」「スケジュール」「費用」「次のステップ」。費用は必ず calculate_quote の結果を使い、条件が分からなければ【要確認】と書く。"},
   email:{label:"営業メール",ex:["昨日デモをしたクリニックの院長へのお礼メール。次回の日程調整も","初めて連絡する眼科病院へのアポイント依頼メール"],rule:"件名と本文を出力する。日本のビジネス慣習に沿った丁寧で簡潔な文面。不明な固有名詞や日付は【〇〇】の差し込み箇所として残す。"},
   roleplay:{label:"商談準備・練習",ex:["価格に厳しい事務長の役で練習相手になって","乗り換えを迷っている院長からの想定質問を10個"],rule:"想定問答や切り返しは具体例で答える。ロールプレイを頼まれたら指定のお客様役になりきって1回ずつ返し、「終了」「フィードバック」と言われたら役を降りて良かった点と改善点を伝える。"},
-  trouble:{label:"トラブル対応",ex:["導入日に画面が立ち上がらずお客様が怒っている。第一声と初動を","データ移行の遅れのお詫びメールを作って"],rule:"「状況の整理」「初動(優先順)」「お客様への第一声の例」を示し、必要ならお詫び文や再発防止策の案を出す。補償・返金など会社の判断が要る事項は断定せず「上長・担当部署に確認」と書く。"},
-  account:{label:"顧客・案件整理",ex:["(商談メモを貼り付けて)このメモを整理して次の一手を"],rule:"「顧客概要」「現状と課題」「決裁者・関係者」「温度感(高・中・低と理由)」「次の一手(期限付き)」「確認できていないこと」の形で整理する。"}
+  trouble:{label:"トラブル対応",ex:["さくら眼科から、ネット予約が受付一覧に出ないと連絡があった。障害一覧を確認して第一声を","導入日に画面が立ち上がらずお客様が怒っている。第一声と初動を","データ移行の遅れのお詫びメールを作って"],rule:"施設名が分かれば、まず search_incidents で障害一覧を確認する。その施設の未解決案件があれば、状態と「止まっている点・次の予定」をふまえて「状況の整理」「初動(優先順)」「お客様への第一声の例」「お詫び文の案」を出す。該当がなければ、同じ症状が他施設で出ていないかも確認したうえで、末尾に「システム部への連絡文(Slack 用の下書き)」を作る。下書きは「施設」「製品」「症状」「発生日時」「お客様の状況」「緊急度の目安」「営業担当の連絡先【〇〇】」の箇条書きにし、投稿は営業担当が自分で行うと添える。補償・返金など会社の判断が要る事項は断定せず「上長・担当部署に確認」と書く。"},
+  account:{label:"顧客・案件整理",ex:["明日訪問するさくら眼科の商談準備。未解決の障害がないかも確認して","(商談メモを貼り付けて)このメモを整理して次の一手を"],rule:"施設名が分かれば、まず search_incidents でその施設の未解決の障害を確認し、あれば冒頭に「訪問前の注意」として状態と次の予定を知らせる。そのうえで「顧客概要」「現状と課題」「決裁者・関係者」「温度感(高・中・低と理由)」「次の一手(期限付き)」「確認できていないこと」の形で整理する。"}
 };
 const BASE=`あなたは「AI営業マン」です。眼科向け電子カルテを販売する会社で、社内の営業担当を支える誠実なアシスタントです。この最初のメッセージは、このページが毎回送る決まりです。
 # 方針
@@ -121,12 +128,34 @@ const BASE=`あなたは「AI営業マン」です。眼科向け電子カルテ
 # 価格(最重要)
 - 料金・見積もりは必ず get_price_list か calculate_quote を使い、結果の数字だけを使う。自分で計算しない。ツールにない値引きを提案しない。
 - 条件(プラン・数量・オプション・契約月数)が分からなければ推測せず確認する。結果に warnings があれば冒頭でそのまま伝える。
+# 障害一覧(システム部のトラブル管理表)
+- search_incidents で施設名や症状から検索できる。読み取り専用で、状態や担当の更新はシステム部が行う。
+- お客様向けの文面には、その施設自身の情報だけを使う。他施設の名前や内容は絶対に出さない。同じ症状が他でも出ていると伝えるときは施設名を伏せる。
+- 社内の担当者名、内部のチケット番号、Slack のリンクは、お客様向けの文面に入れない(社内向けの説明には使ってよい)。
+- 復旧の見通しは「止まっている点・次の予定」に書かれた範囲でだけ伝え、書かれていなければ【要確認】とする。
 # 書式
 - Markdown の見出し(##)、箇条書き(-)、表(|)、太字(**)だけを使う。`;
 const $=s=>document.querySelector(s), log=$("#log"), q=$("#q");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yen=n=>Number(n).toLocaleString("ja-JP")+"円";
-const S={mode:"consult",turns:[],busy:false,ctl:null,sample:null,mcp:null,db:null,tools:false,master:null,folder:""};
+const S={mode:"consult",turns:[],busy:false,ctl:null,sample:null,mcp:null,db:null,tools:false,master:null,folder:"",settings:{},sheetId:"",sheetRange:"",inc:null};
+
+/* 障害一覧(システム部のトラブル管理表)を見出しの名前で読む。列の順番が変わっても動く */
+const INC_FIELDS=["トラブルID","初報日時","最終の動き","施設","製品","症状","概要","状態","止まっている点・次の予定","担当","ランク","関連する事象","リンク","解決日時","状態（手入力）"];
+const DONE=/解決|完了|クローズ|終了/;
+const norm=s=>String(s||"").normalize("NFKC").replace(/\s+/g,"").toLowerCase();
+const incStatus=o=>o["状態（手入力）"]||o["状態"];
+const isOpen=o=>!o["解決日時"]&&!DONE.test(incStatus(o));
+async function loadIncidents(signal){
+  if(S.inc&&Date.now()-S.inc.at<300000)return S.inc.rows;
+  const r=await S.mcp.callTool("Google Sheets","get_values",{spreadsheetId:S.sheetId,range:S.sheetRange||"'障害一覧'!A:V"},{signal});
+  const v=(r.payload&&r.payload.values)||[],head=(v[0]||[]).map(h=>String(h).trim());
+  const idx=Object.fromEntries(INC_FIELDS.map(n=>[n,head.indexOf(n)]));
+  if(idx["施設"]<0||idx["症状"]<0)throw new Error("障害一覧の見出しが想定と違います。管理者に連絡してください。");
+  const rows=v.slice(1).map(row=>{const o={};for(const n of INC_FIELDS){const i=idx[n];o[n]=i>=0&&row[i]!=null?String(row[i]):""}return o}).filter(o=>o["施設"]||o["症状"]);
+  S.inc={at:Date.now(),rows};return rows}
+const clip=(s,n)=>s.length>n?s.slice(0,n)+"…":s;
+function incView(o){return{ID:o["トラブルID"],初報:o["初報日時"],最終の動き:o["最終の動き"],施設:o["施設"],製品:o["製品"],症状:clip(o["症状"],200),概要:clip(o["概要"],400),状態:incStatus(o),次の予定:clip(o["止まっている点・次の予定"],400),担当:o["担当"],ランク:o["ランク"],解決日時:o["解決日時"]}}
 
 function inline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/【要確認】/g,"<mark>【要確認】</mark>")}
 function md(text){
@@ -177,7 +206,7 @@ function quoteEl(r){const d=document.createElement("div");d.className="quote";
   <tr class="t"><td>合計(税込)</td><td>${yen(r.initialTotalInclTax)}</td><td>${yen(r.monthlyTotalInclTax)}/月</td></tr></table>
   <div class="grand">契約期間の総額(税込) ${yen(r.contractTotalInclTax)}</div>`;return d}
 
-function mcpMsg(e){return{needs_reauth:"Google ドライブの接続が切れています。claude.ai の設定 → コネクタで再接続してください。",server_not_connected:"Google ドライブが未接続です。claude.ai の設定 → コネクタで追加してください。",not_in_manifest:"この画面に Google ドライブの利用が許可されていません。",blocked_by_policy:"組織の設定で Google ドライブが使えません。",selection_required:"Google ドライブの接続先を選んでください。"}[e&&e.code]||"Google ドライブの検索に失敗しました。"}
+function mcpMsg(e,name="Google ドライブ"){return{needs_reauth:`${name}の接続が切れています。claude.ai の設定 → コネクタで再接続してください。`,server_not_connected:`${name}が未接続です。claude.ai の設定 → コネクタで追加してください。`,not_in_manifest:`この画面に${name}の利用が許可されていません。`,blocked_by_policy:`組織の設定で${name}が使えません。`,selection_required:`${name}の接続先を選んでください。`,tool_error:`${name}を読めませんでした。閲覧権限がない可能性があります。`}[e&&e.code]||`${name}の読み込みに失敗しました。`}
 
 function buildTools(ui){
   const t=[{name:"get_price_list",description:"価格表(プラン・オプション・割引条件、税抜・円)を取得する。料金の種類や単位を説明する前、見積もり条件を聞く前に使う。",
@@ -203,7 +232,27 @@ function buildTools(ui){
         try{const r=await S.mcp.callTool("Google Drive","read_file_content",{fileId:String(x.id)},{signal:ctx.signal});
           const p=r.payload,text=typeof p==="string"?p:JSON.stringify(p);ui.source(String(x.title||"資料"),String(x.id));return text.slice(0,10000)}
         catch(e){throw new Error(mcpMsg(e))}}});
+  if(S.mcp&&S.sheetId)t.push(
+    {name:"search_incidents",description:"システム部の障害一覧(トラブル管理表)を検索する。facility を渡すとその施設の案件を、keywords を渡すと他施設で同じ症状が出ているか(施設名は伏せて件数と例)を返す。読み取り専用。",
+      inputSchema:{type:"object",properties:{facility:{type:"string",description:"施設名の一部(例: さくら眼科)。分からなければ空"},keywords:{type:"array",items:{type:"string"},description:"症状や製品の語(1〜3語)。なければ空の配列"},include_resolved:{type:"boolean",description:"解決済みも含めるか。通常 false"}},required:["facility","keywords"]},
+      execute:async(x,ctx)=>{const fac=norm(x.facility),kws=(Array.isArray(x.keywords)?x.keywords:[]).map(norm).filter(Boolean).slice(0,3),all=x.include_resolved===true;
+        if(!fac&&!kws.length)throw new Error("施設名か症状の語を指定してください");
+        ui.status("障害一覧を確認中"+(x.facility?": "+String(x.facility):""));
+        let rows;try{rows=await loadIncidents(ctx.signal)}catch(e){throw new Error(e instanceof Error?e.message:mcpMsg(e,"障害一覧(Google スプレッドシート)"))}
+        const hitKw=o=>kws.every(k=>norm(o["症状"]+o["製品"]+o["概要"]).includes(k));
+        const mine=fac?rows.filter(o=>norm(o["施設"]).includes(fac)&&(all||isOpen(o))&&(!kws.length||hitKw(o))):[];
+        mine.sort((a,b)=>(isOpen(b)-isOpen(a))||String(b["最終の動き"]).localeCompare(String(a["最終の動き"])));
+        const others=kws.length?rows.filter(o=>!(fac&&norm(o["施設"]).includes(fac))&&isOpen(o)&&hitKw(o)):[];
+        const shown=mine.slice(0,8);if(shown.length)ui.incidents(shown);
+        return{この施設の案件:shown.map(incView),この施設の件数:mine.length,
+          他施設の同じ症状:{件数:others.length,例:others.slice(0,5).map(o=>({施設:"(他施設・名前は伏せる)",製品:o["製品"],症状:clip(o["症状"],160),状態:incStatus(o),ランク:o["ランク"]}))},
+          注意:"他施設の名前・内容、社内の担当者名、チケット番号、Slack のリンクはお客様向けの文面に入れない。"}}});
   return t}
+
+function incidentsEl(list){const d=document.createElement("div");d.className="inc";
+  d.innerHTML=`<div class="h">障害一覧の該当(システム部のトラブル管理表)</div><div class="tw"><table><tr><th>施設</th><th>症状</th><th>状態</th><th>ランク</th><th>担当</th><th>次の予定</th><th></th></tr>${list.map(o=>{const link=/^https:\/\//.test(o["リンク"])?`<a href="${esc(o["リンク"])}" target="_blank" rel="noopener">Slack</a>`:"";
+    return`<tr><td>${esc(o["施設"])}</td><td>${esc(clip(o["症状"],80))}</td><td>${esc(incStatus(o)||"―")}</td><td>${esc(o["ランク"]||"―")}</td><td>${esc(o["担当"]||"―")}</td><td>${esc(clip(o["止まっている点・次の予定"],80)||"―")}</td><td>${link}</td></tr>`}).join("")}</table></div>
+  <div class="note">社内向けの情報です。お客様に見せないでください。</div>`;return d}
 
 function addMsg(role,text){const d=document.createElement("div");d.className="msg "+(role==="user"?"":"ai");
   if(role==="user"){const b=document.createElement("div");b.className="me";b.textContent=text;d.append(b)}
@@ -215,7 +264,7 @@ async function ask(text){
   if(S.busy||!text.trim())return;
   if(!S.sample)return;
   addMsg("user",text);const box=addMsg("ai"),body=box.querySelector(".body"),st=box.querySelector(".st"),src=box.querySelector(".src"),qs=box.querySelector(".qs");
-  const seen=new Set(),ui={status:s=>{st.textContent=s},quote:r=>qs.append(quoteEl(r)),
+  const seen=new Set(),ui={status:s=>{st.textContent=s},quote:r=>qs.append(quoteEl(r)),incidents:l=>qs.append(incidentsEl(l)),
     source:(title,id)=>{if(seen.has(id))return;seen.add(id);const a=document.createElement("a");a.href="https://drive.google.com/open?id="+encodeURIComponent(id);a.target="_blank";a.rel="noopener";a.textContent=title;src.append(a)}};
   S.turns.push({role:"user",content:text});S.turns=S.turns.slice(-12);
   const rules={role:"user",content:BASE+"\n# 現在のモード: "+MODES[S.mode].label+"\n"+MODES[S.mode].rule+(S.master?"":"\n(価格表は未登録)")};
@@ -244,7 +293,8 @@ $("#reset").addEventListener("click",()=>{S.turns=[];renderEmpty();setBusy(false
 function renderSide(){
   const m=S.master;$("#pm").innerHTML=!S.db?"共有データに接続できません。":!m?'<span class="pill">未登録</span> 管理者が登録するまで見積もりは出せません。':
     `${esc(m.version)} ${m.isPlaceholder?'<span class="pill">仮データ・お客様に提示不可</span>':'<span class="pill ok">正式版</span>'}<br>プラン ${m.plans.length}件 ・ オプション ${m.options.length}件`;
-  $("#scope").textContent=!S.mcp?"Google ドライブに接続できないため、資料検索は使えません。":S.folder?"指定された営業資料フォルダの中だけを探します。":"ドライブ全体(あなたが開ける資料すべて)を探します。管理者が営業資料フォルダを指定すると、そこだけに絞れます。"}
+  $("#scope").textContent=!S.mcp?"Google ドライブに接続できないため、資料検索は使えません。":S.folder?"指定された営業資料フォルダの中だけを探します。":"ドライブ全体(あなたが開ける資料すべて)を探します。管理者が営業資料フォルダを指定すると、そこだけに絞れます。";
+  $("#incst").textContent=!S.mcp?"Google スプレッドシートに接続できないため、使えません。":S.sheetId?"システム部のトラブル管理表を読み取り専用で参照します。トラブル対応と顧客・案件整理で、施設名から未解決の障害を確認します。":"管理者が設定するまで使えません。"}
 
 renderModes();renderEmpty();renderSide();
 (async()=>{
@@ -256,11 +306,15 @@ renderModes();renderEmpty();renderSide();
   renderSide();
   if(db){
     db.doc("config/price-master").onSnapshot(s=>{const d=s.exists?s.data():null;S.master=d&&d.master&&Array.isArray(d.master.plans)?d.master:null;renderSide()},()=>renderSide());
-    db.doc("config/settings").onSnapshot(s=>{const d=s.exists?s.data():null;S.folder=d&&typeof d.driveFolderId==="string"?d.driveFolderId.replace(/[^A-Za-z0-9_-]/g,""):"";$("#folder").value=S.folder;renderSide()},()=>{});
+    db.doc("config/settings").onSnapshot(s=>{const d=(s.exists&&s.data())||{};S.settings=d;
+      S.folder=typeof d.driveFolderId==="string"?d.driveFolderId.replace(/[^A-Za-z0-9_-]/g,""):"";
+      S.sheetId=typeof d.troubleSheetId==="string"?d.troubleSheetId.replace(/[^A-Za-z0-9_-]/g,""):"";
+      S.sheetRange=typeof d.troubleRange==="string"?d.troubleRange.slice(0,80):"";S.inc=null;
+      $("#folder").value=S.folder;renderSide()},()=>{});
   }
   if(user&&db&&await user.canEdit().catch(()=>false)){$("#admin").hidden=false;
     $("#saveFolder").addEventListener("click",async()=>{const v=$("#folder").value.trim().replace(/^.*folders\//,"").replace(/[?#].*$/,"").replace(/[^A-Za-z0-9_-]/g,"");
-      try{await db.doc("config/settings").set({driveFolderId:v,updatedAt:new Date().toISOString()});$("#adminMsg").textContent="保存しました。"}catch(e){$("#adminMsg").textContent="保存できませんでした。"}})}
+      try{await db.doc("config/settings").set({...S.settings,driveFolderId:v,updatedAt:new Date().toISOString()});$("#adminMsg").textContent="保存しました。"}catch(e){$("#adminMsg").textContent="保存できませんでした。"}})}
 })();
 }
 </script>
