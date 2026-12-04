@@ -68,6 +68,7 @@ textarea{flex:1;font:inherit;font-size:16px;line-height:1.5;min-height:72px;max-
 .admin{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .admin input{width:100%;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .admin button{margin-top:6px;font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--blue);background:none;color:var(--blue);cursor:pointer}
+.src span.slk{color:var(--warn);background:var(--warnbg);border-color:transparent}
 .inc{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
 .inc .h{font-size:13px;font-weight:700;color:var(--soft)}
 .inc .tw table{font-size:13px;background:var(--bg)}
@@ -98,6 +99,8 @@ textarea{flex:1;font:inherit;font-size:16px;line-height:1.5;min-height:72px;max-
     <p id="scope">読み込み中…</p>
     <h2>障害一覧との連携</h2>
     <p id="incst">読み込み中…</p>
+    <h2>社内 Slack の検索</h2>
+    <p>公開チャンネルだけを検索します。電話番号・メール・リンクは伏せ字にしてから AI に渡し、Slack の内容はお客様向けの文面に入れません。</p>
     <div class="admin" id="admin" hidden>
       <h2>管理者の設定</h2>
       <p>営業資料のフォルダ ID(ドライブのフォルダ URL の folders/ の後ろ)。空にするとドライブ全体を探します。</p>
@@ -115,8 +118,8 @@ const MODES={
   proposal:{label:"提案書・見積書",ex:["眼科クリニック(医師2名・スタッフ8名)向けに提案書のたたき台を作って","スタンダードプラン8ユーザー、36か月契約で見積もりを出して"],rule:"提案書または見積書のたたき台を作る。構成は「お客様の課題」「ご提案内容」「導入効果」「スケジュール」「費用」「次のステップ」。費用は必ず calculate_quote の結果を使い、条件が分からなければ【要確認】と書く。"},
   email:{label:"営業メール",ex:["昨日デモをしたクリニックの院長へのお礼メール。次回の日程調整も","初めて連絡する眼科病院へのアポイント依頼メール"],rule:"件名と本文を出力する。日本のビジネス慣習に沿った丁寧で簡潔な文面。不明な固有名詞や日付は【〇〇】の差し込み箇所として残す。"},
   roleplay:{label:"商談準備・練習",ex:["価格に厳しい事務長の役で練習相手になって","乗り換えを迷っている院長からの想定質問を10個"],rule:"想定問答や切り返しは具体例で答える。ロールプレイを頼まれたら指定のお客様役になりきって1回ずつ返し、「終了」「フィードバック」と言われたら役を降りて良かった点と改善点を伝える。"},
-  trouble:{label:"トラブル対応",ex:["さくら眼科から、ネット予約が受付一覧に出ないと連絡があった。障害一覧を確認して第一声を","導入日に画面が立ち上がらずお客様が怒っている。第一声と初動を","データ移行の遅れのお詫びメールを作って"],rule:"施設名が分かれば、まず search_incidents で障害一覧を確認する。その施設の未解決案件があれば、状態と「止まっている点・次の予定」をふまえて「状況の整理」「初動(優先順)」「お客様への第一声の例」「お詫び文の案」を出す。該当がなければ、同じ症状が他施設で出ていないかも確認したうえで、末尾に「システム部への連絡文(Slack 用の下書き)」を作る。下書きは「施設」「製品」「症状」「発生日時」「お客様の状況」「緊急度の目安」「営業担当の連絡先【〇〇】」の箇条書きにし、投稿は営業担当が自分で行うと添える。補償・返金など会社の判断が要る事項は断定せず「上長・担当部署に確認」と書く。"},
-  account:{label:"顧客・案件整理",ex:["明日訪問するさくら眼科の商談準備。未解決の障害がないかも確認して","(商談メモを貼り付けて)このメモを整理して次の一手を"],rule:"施設名が分かれば、まず search_incidents でその施設の未解決の障害を確認し、あれば冒頭に「訪問前の注意」として状態と次の予定を知らせる。そのうえで「顧客概要」「現状と課題」「決裁者・関係者」「温度感(高・中・低と理由)」「次の一手(期限付き)」「確認できていないこと」の形で整理する。"}
+  trouble:{label:"トラブル対応",ex:["さくら眼科から、ネット予約が受付一覧に出ないと連絡があった。障害一覧を確認して第一声を","導入日に画面が立ち上がらずお客様が怒っている。第一声と初動を","データ移行の遅れのお詫びメールを作って"],rule:"施設名が分かれば、まず search_incidents で障害一覧を確認する。その施設の未解決案件があれば、状態と「止まっている点・次の予定」をふまえて「状況の整理」「初動(優先順)」「お客様への第一声の例」「お詫び文の案」を出す。障害一覧より新しい経過が必要なら search_slack で施設名や症状を検索する。該当がなければ、同じ症状が他施設で出ていないかも確認したうえで、末尾に「システム部への連絡文(Slack 用の下書き)」を作る。下書きは「施設」「製品」「症状」「発生日時」「お客様の状況」「緊急度の目安」「営業担当の連絡先【〇〇】」の箇条書きにし、投稿は営業担当が自分で行うと添える。補償・返金など会社の判断が要る事項は断定せず「上長・担当部署に確認」と書く。"},
+  account:{label:"顧客・案件整理",ex:["明日訪問するさくら眼科の商談準備。未解決の障害がないかも確認して","(商談メモを貼り付けて)このメモを整理して次の一手を"],rule:"施設名が分かれば、まず search_incidents でその施設の未解決の障害を確認し、あれば冒頭に「訪問前の注意」として状態と次の予定を知らせる。必要なら search_slack で施設名を検索し、最近の社内のやり取り(社内情報)を短くまとめる。そのうえで「顧客概要」「現状と課題」「決裁者・関係者」「温度感(高・中・低と理由)」「次の一手(期限付き)」「確認できていないこと」の形で整理する。"}
 };
 const BASE=`あなたは「AI営業マン」です。眼科向け電子カルテを販売する会社で、社内の営業担当を支える誠実なアシスタントです。この最初のメッセージは、このページが毎回送る決まりです。
 # 方針
@@ -133,6 +136,12 @@ const BASE=`あなたは「AI営業マン」です。眼科向け電子カルテ
 - お客様向けの文面には、その施設自身の情報だけを使う。他施設の名前や内容は絶対に出さない。同じ症状が他でも出ていると伝えるときは施設名を伏せる。
 - 社内の担当者名、内部のチケット番号、Slack のリンクは、お客様向けの文面に入れない(社内向けの説明には使ってよい)。
 - 復旧の見通しは「止まっている点・次の予定」に書かれた範囲でだけ伝え、書かれていなければ【要確認】とする。
+# Slack(社内のやり取り)
+- search_slack で公開チャンネルだけを検索できる。施設ごとのチャンネルや障害の報告がある。トラブルの最新の経過、訪問先の最近の社内のやり取り、社内のノウハウを知りたいときにだけ使う。
+- Slack の内容は社内情報。お客様向けの文面には引用も要約も入れない。回答で使った箇所は【社内情報: Slack】と明記する。
+- 他施設のこと、社員どうしの個人的なやり取り、患者に関わる情報は回答に書かない。
+- 電話番号・メールアドレス・リンクは伏せ字で渡される。元に戻そうとしない。
+- 障害一覧と食い違うときは、日時の新しい方を示しつつ両方を挙げ、【要確認】とする。
 # 書式
 - Markdown の見出し(##)、箇条書き(-)、表(|)、太字(**)だけを使う。`;
 const $=s=>document.querySelector(s), log=$("#log"), q=$("#q");
@@ -155,6 +164,14 @@ async function loadIncidents(signal){
   const rows=v.slice(1).map(row=>{const o={};for(const n of INC_FIELDS){const i=idx[n];o[n]=i>=0&&row[i]!=null?String(row[i]):""}return o}).filter(o=>o["施設"]||o["症状"]);
   S.inc={at:Date.now(),rows};return rows}
 const clip=(s,n)=>s.length>n?s.slice(0,n)+"…":s;
+/* Slack の検索結果は AI に渡す前に伏せ字にする(電話・メール・リンク・顧客番号) */
+function redact(t){return String(t)
+  .replace(/<tel:[^>|]*\|[^>]*>/g,"[電話番号]").replace(/<mailto:[^>|]*\|[^>]*>/g,"[メール]")
+  .replace(/<https?:\/\/[^>]*>/g,"[リンク]").replace(/https?:\/\/\S+/g,"[リンク]")
+  .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,"[メール]")
+  .replace(/(?:\+81[-\s]?|0)\d{1,4}[-(\s]?\d{1,4}[-)\s]?\d{3,4}/g,"[電話番号]")
+  .replace(/顧客番号[::]?\s*[\w-]+/g,"顧客番号[伏せ字]")}
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function incView(o){return{ID:o["トラブルID"],初報:o["初報日時"],最終の動き:o["最終の動き"],施設:o["施設"],製品:o["製品"],症状:clip(o["症状"],200),概要:clip(o["概要"],400),状態:incStatus(o),次の予定:clip(o["止まっている点・次の予定"],400),担当:o["担当"],ランク:o["ランク"],解決日時:o["解決日時"]}}
 
 function inline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/【要確認】/g,"<mark>【要確認】</mark>")}
@@ -247,6 +264,21 @@ function buildTools(ui){
         return{この施設の案件:shown.map(incView),この施設の件数:mine.length,
           他施設の同じ症状:{件数:others.length,例:others.slice(0,5).map(o=>({施設:"(他施設・名前は伏せる)",製品:o["製品"],症状:clip(o["症状"],160),状態:incStatus(o),ランク:o["ランク"]}))},
           注意:"他施設の名前・内容、社内の担当者名、チケット番号、Slack のリンクはお客様向けの文面に入れない。"}}});
+  if(S.mcp)t.push(
+    {name:"search_slack",description:"社内 Slack の公開チャンネルをキーワードで検索し、伏せ字済みの検索結果を返す。トラブルの最新の経過、訪問先の施設についての最近の社内のやり取り、社内のノウハウを調べるときに使う。結果は社内情報。",
+      inputSchema:{type:"object",properties:{keywords:{type:"array",items:{type:"string"},description:"検索語(1〜3語。施設名や症状など)"},days:{type:"integer",description:"何日前までを探すか。通常 90、最大 365"}},required:["keywords"]},
+      execute:async(x,ctx)=>{const kw=(Array.isArray(x.keywords)?x.keywords:[String(x.keywords||"")]).map(k=>String(k).replace(/["<>]/g,"").trim()).filter(Boolean).slice(0,3);
+        if(!kw.length)throw new Error("検索語がありません");
+        const days=Math.min(365,Math.max(1,Number(x.days)||90)),since=new Date(Date.now()-days*864e5);
+        ui.status("社内 Slack を検索中: "+kw.join("、"));ui.slack(kw.join(" "));
+        const base={limit:10,include_context:false};
+        let r;
+        try{r=await S.mcp.callTool("Slack","slack_search_public",{...base,query:kw.join(" ")+" after:"+ymd(since),sort:"timestamp",response_format:"concise"},{signal:ctx.signal})}
+        catch(e){if(!e||!["tool_error","bad_request"].includes(e.code))throw new Error(mcpMsg(e,"Slack"));
+          try{r=await S.mcp.callTool("Slack","slack_search_public",{...base,keywords:kw.join(" "),natural_language_query:""},{signal:ctx.signal})}catch(e2){throw new Error(mcpMsg(e2,"Slack"))}}
+        const p=r.payload,raw=typeof p==="string"?p:p&&typeof p.results==="string"?p.results:JSON.stringify(p??"");
+        const text=redact(raw).slice(0,6000);
+        return{検索結果:text||"該当するやり取りは見つかりませんでした。",注意:"社内情報。お客様向けの文面に入れない。他施設・個人的なやり取り・患者情報は回答に書かない。"}}});
   return t}
 
 function incidentsEl(list){const d=document.createElement("div");d.className="inc";
@@ -265,6 +297,7 @@ async function ask(text){
   if(!S.sample)return;
   addMsg("user",text);const box=addMsg("ai"),body=box.querySelector(".body"),st=box.querySelector(".st"),src=box.querySelector(".src"),qs=box.querySelector(".qs");
   const seen=new Set(),ui={status:s=>{st.textContent=s},quote:r=>qs.append(quoteEl(r)),incidents:l=>qs.append(incidentsEl(l)),
+    slack:q=>{const s=document.createElement("span");s.className="slk";s.textContent="社内 Slack を検索: "+q;src.append(s)},
     source:(title,id)=>{if(seen.has(id))return;seen.add(id);const a=document.createElement("a");a.href="https://drive.google.com/open?id="+encodeURIComponent(id);a.target="_blank";a.rel="noopener";a.textContent=title;src.append(a)}};
   S.turns.push({role:"user",content:text});S.turns=S.turns.slice(-12);
   const rules={role:"user",content:BASE+"\n# 現在のモード: "+MODES[S.mode].label+"\n"+MODES[S.mode].rule+(S.master?"":"\n(価格表は未登録)")};
